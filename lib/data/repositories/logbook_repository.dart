@@ -235,6 +235,142 @@ class LogbookRepository {
   Future<GithubPushResult> pushLogbookToGithub({
     String? customCommitMessage,
   }) async {
+    final pendingEntries = _bundle.dailyLogs
+        .where((e) => e.syncStatus != SyncStatus.synced)
+        .toList();
+    if (pendingEntries.isEmpty) {
+      throw const GithubApiException(
+        'Tidak ada entri logbook harian baru untuk ditambahkan ke GitHub.',
+      );
+    }
+
+    final ctx = await _resolveGithubContext();
+
+    try {
+      final existingTxt =
+          await _githubApiService.getFileContentOrNull(
+            owner: ctx.owner,
+            repo: ctx.repo,
+            branch: ctx.branch,
+            path: ctx.txtPath,
+            token: ctx.token,
+          ) ??
+          '';
+
+      final updatedTxt = _formatter.appendEntriesToTxt(
+        existingContent: existingTxt,
+        entries: pendingEntries,
+      );
+
+      final filesToPush = <String, String>{ctx.txtPath: updatedTxt};
+
+      if (ctx.settings.alsoGenerateMarkdown) {
+        filesToPush[ctx.mdPath] = _formatter.convertTxtToMarkdown(updatedTxt);
+      }
+
+      final sortedPending = [...pendingEntries]
+        ..sort((a, b) => a.date.compareTo(b.date));
+      final dateLabel = sortedPending
+          .map((e) => _formatter.formatDate(e.date))
+          .join(', ');
+      final message =
+          (customCommitMessage != null && customCommitMessage.trim().isNotEmpty)
+          ? customCommitMessage.trim()
+          : 'logbook: tambah catatan $dateLabel';
+
+      final result = await _githubApiService.pushFilesBatch(
+        owner: ctx.owner,
+        repo: ctx.repo,
+        branch: ctx.branch,
+        token: ctx.token,
+        filesByPath: filesToPush,
+        commitMessage: message,
+      );
+
+      final pushedIds = pendingEntries.map((e) => e.id).toSet();
+      await _saveBundle(
+        LogbookBundle(
+          dailyLogs: _bundle.dailyLogs
+              .map(
+                (e) => pushedIds.contains(e.id)
+                    ? e.copyWith(syncStatus: SyncStatus.synced)
+                    : e,
+              )
+              .toList(),
+          networks: _bundle.networks,
+          projects: _bundle.projects,
+          maintenanceLogs: _bundle.maintenanceLogs,
+          githubSettings: ctx.settings.copyWith(
+            branch: ctx.branch,
+            lastSyncedAt: DateTime.now(),
+            lastCommitSha: result.commitSha,
+          ),
+        ),
+      );
+
+      return result;
+    } catch (e) {
+      await _markPendingDailyAsFailed();
+      rethrow;
+    }
+  }
+
+  /// Fetches `Maganghub-logbook.txt` from GitHub and regenerates `.md` to match all its contents.
+  Future<({GithubPushResult result, String txtContent, String mdContent})>
+  syncMarkdownFromRemoteTxt() async {
+    final ctx = await _resolveGithubContext();
+    final remoteTxt = await _readRequiredRemoteTxt(ctx);
+    final convertedMd = _formatter.convertTxtToMarkdown(remoteTxt);
+
+    final result = await _githubApiService.pushFilesBatch(
+      owner: ctx.owner,
+      repo: ctx.repo,
+      branch: ctx.branch,
+      token: ctx.token,
+      filesByPath: {ctx.mdPath: convertedMd},
+      commitMessage: 'docs: sinkronkan ${ctx.mdPath} dari seluruh isi ${ctx.txtPath}',
+    );
+
+    await _saveBundle(
+      LogbookBundle(
+        dailyLogs: _bundle.dailyLogs,
+        networks: _bundle.networks,
+        projects: _bundle.projects,
+        maintenanceLogs: _bundle.maintenanceLogs,
+        githubSettings: ctx.settings.copyWith(
+          branch: ctx.branch,
+          alsoGenerateMarkdown: true,
+          lastSyncedAt: DateTime.now(),
+          lastCommitSha: result.commitSha,
+        ),
+      ),
+    );
+
+    return (result: result, txtContent: remoteTxt, mdContent: convertedMd);
+  }
+
+  /// Fetches `Maganghub-logbook.txt` from GitHub and returns both raw `.txt` and `.md` previews.
+  Future<({String txtContent, String mdContent})> fetchRemoteLogbookPreview() async {
+    final ctx = await _resolveGithubContext();
+    final remoteTxt = await _readRequiredRemoteTxt(ctx);
+    return (
+      txtContent: remoteTxt,
+      mdContent: _formatter.convertTxtToMarkdown(remoteTxt),
+    );
+  }
+
+  Future<
+    ({
+      GithubSettings settings,
+      String owner,
+      String repo,
+      String branch,
+      String token,
+      String txtPath,
+      String mdPath,
+    })
+  >
+  _resolveGithubContext() async {
     final settings = _bundle.githubSettings;
     if (!settings.isConfigured) {
       throw const GithubApiException(
@@ -246,15 +382,6 @@ class LogbookRepository {
     if (token == null || token.trim().isEmpty) {
       throw const GithubApiException(
         'Personal Access Token GitHub belum disimpan.',
-      );
-    }
-
-    final pendingEntries = _bundle.dailyLogs
-        .where((e) => e.syncStatus != SyncStatus.synced)
-        .toList();
-    if (pendingEntries.isEmpty) {
-      throw const GithubApiException(
-        'Tidak ada entri logbook harian baru untuk ditambahkan ke GitHub.',
       );
     }
 
@@ -277,85 +404,42 @@ class LogbookRepository {
         ? 'Maganghub-logbook.md'
         : settings.mdFilePath.trim();
 
-    try {
-      final existingTxt =
-          await _githubApiService.getFileContentOrNull(
-            owner: owner,
-            repo: repo,
-            branch: branch,
-            path: txtPath,
-            token: trimmedToken,
-          ) ??
-          '';
+    return (
+      settings: settings,
+      owner: owner,
+      repo: repo,
+      branch: branch,
+      token: trimmedToken,
+      txtPath: txtPath,
+      mdPath: mdPath,
+    );
+  }
 
-      final updatedTxt = _formatter.appendEntriesToTxt(
-        existingContent: existingTxt,
-        entries: pendingEntries,
+  Future<String> _readRequiredRemoteTxt(
+    ({
+      GithubSettings settings,
+      String owner,
+      String repo,
+      String branch,
+      String token,
+      String txtPath,
+      String mdPath,
+    })
+    ctx,
+  ) async {
+    final remoteTxt = await _githubApiService.getFileContentOrNull(
+      owner: ctx.owner,
+      repo: ctx.repo,
+      branch: ctx.branch,
+      path: ctx.txtPath,
+      token: ctx.token,
+    );
+    if (remoteTxt == null || remoteTxt.trim().isEmpty) {
+      throw GithubApiException(
+        'File ${ctx.txtPath} belum ditemukan atau kosong di branch ${ctx.branch}.',
       );
-
-      final filesToPush = <String, String>{txtPath: updatedTxt};
-
-      if (settings.alsoGenerateMarkdown) {
-        final existingMd =
-            await _githubApiService.getFileContentOrNull(
-              owner: owner,
-              repo: repo,
-              branch: branch,
-              path: mdPath,
-              token: trimmedToken,
-            ) ??
-            '';
-        filesToPush[mdPath] = _formatter.appendEntriesToMarkdown(
-          existingContent: existingMd,
-          entries: pendingEntries,
-        );
-      }
-
-      final sortedPending = [...pendingEntries]
-        ..sort((a, b) => a.date.compareTo(b.date));
-      final dateLabel = sortedPending
-          .map((e) => _formatter.formatDate(e.date))
-          .join(', ');
-      final message =
-          (customCommitMessage != null && customCommitMessage.trim().isNotEmpty)
-          ? customCommitMessage.trim()
-          : 'logbook: tambah catatan $dateLabel';
-
-      final result = await _githubApiService.pushFilesBatch(
-        owner: owner,
-        repo: repo,
-        branch: branch,
-        token: trimmedToken,
-        filesByPath: filesToPush,
-        commitMessage: message,
-      );
-
-      final pushedIds = pendingEntries.map((e) => e.id).toSet();
-      await _saveBundle(
-        LogbookBundle(
-          dailyLogs: _bundle.dailyLogs
-              .map(
-                (e) => pushedIds.contains(e.id)
-                    ? e.copyWith(syncStatus: SyncStatus.synced)
-                    : e,
-              )
-              .toList(),
-          networks: _bundle.networks,
-          projects: _bundle.projects,
-          maintenanceLogs: _bundle.maintenanceLogs,
-          githubSettings: settings.copyWith(
-            branch: branch,
-            lastSyncedAt: DateTime.now(),
-            lastCommitSha: result.commitSha,
-          ),
-        ),
-      );
-
-      return result;
-    } catch (e) {
-      await _markPendingDailyAsFailed();
-      rethrow;
     }
+    return remoteTxt;
   }
 
   /// Generates realistic demo data aligned with the user's workflow.

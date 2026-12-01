@@ -19,11 +19,26 @@ void main() {
   runApp(ReportKingApp(viewModel: viewModel));
 }
 
-/// Root Flutter application widget for ReportKing.
-class ReportKingApp extends StatelessWidget {
+/// Root Flutter application widget for ReportKing with Light/Dark mode support.
+class ReportKingApp extends StatefulWidget {
   const ReportKingApp({super.key, required this.viewModel});
 
   final LogbookViewModel viewModel;
+
+  @override
+  State<ReportKingApp> createState() => _ReportKingAppState();
+}
+
+class _ReportKingAppState extends State<ReportKingApp> {
+  ThemeMode _themeMode = ThemeMode.light;
+
+  void _toggleTheme() {
+    setState(() {
+      _themeMode = _themeMode == ThemeMode.light
+          ? ThemeMode.dark
+          : ThemeMode.light;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +46,13 @@ class ReportKingApp extends StatelessWidget {
       title: 'ReportKing',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: HomeShellView(viewModel: viewModel),
+      darkTheme: AppTheme.dark(),
+      themeMode: _themeMode,
+      home: HomeShellView(
+        viewModel: widget.viewModel,
+        isDarkMode: _themeMode == ThemeMode.dark,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }

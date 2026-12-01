@@ -74,5 +74,66 @@ Kesesuaian izin akses direktori runner.
       expect(updatedMd, contains('### Pembelajaran yang Diperoleh'));
       expect(updatedMd, contains('### Kendala yang Dialami'));
     });
+
+    test('converts entire multi-day Maganghub .txt into structured .md', () {
+      const fullTxt = '''24/11/26
+Uraian Aktivitas
+- Membimbing rekan tim CI/CD pipeline.
+
+Pembelajaran yang Diperoleh
+Pengalaman pendampingan teknis.
+
+Kendala yang Dialami
+Izin akses direktori runner.
+
+25/11/26
+Uraian Aktivitas
+- Menyusun panduan deployment Docker Compose.
+
+Pembelajaran yang Diperoleh
+Pemetaan spesifikasi container.
+
+Kendala yang Dialami
+Perbedaan server block Nginx.
+''';
+
+      final md = formatter.convertTxtToMarkdown(fullTxt);
+
+      expect(md, startsWith('# Maganghub Logbook'));
+      expect(md, contains('## 24/11/26'));
+      expect(md, contains('## 25/11/26'));
+      expect(md, contains('---'));
+      expect(md, contains('### Uraian Aktivitas'));
+      expect(md, contains('- Membimbing rekan tim CI/CD pipeline.'));
+      expect(md, contains('### Pembelajaran yang Diperoleh'));
+      expect(md, contains('### Kendala yang Dialami'));
+      expect(md, contains('Perbedaan server block Nginx.'));
+    });
+
+    test('handles Uraian Aktifitas spelling and strips date suffixes in .md', () {
+      const txtWithVariants = '''23/09/26
+Uraian Aktifitas
+- Menganalisis kode sistem cpb.
+
+Pembelajaran yang diperoleh
+Pemahaman teknis bertambah.
+
+Kendala yang dialami
+Passing data Laravel.
+
+24/09/26 [TIDAK COMMIT SESUAI HARI]
+Uraian Aktivitas
+- Menganalisa kode sistem cpb pada bagian edit.
+''';
+
+      final md = formatter.convertTxtToMarkdown(txtWithVariants);
+
+      expect(md, contains('## 23/09/26'));
+      expect(md, contains('### Uraian Aktifitas'));
+      expect(md, contains('### Pembelajaran yang diperoleh'));
+      expect(md, contains('### Kendala yang dialami'));
+      expect(md, contains('## 24/09/26'));
+      expect(md, isNot(contains('[TIDAK COMMIT SESUAI HARI]')));
+    });
   });
 }

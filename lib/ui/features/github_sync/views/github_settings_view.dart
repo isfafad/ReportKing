@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/widgets/saving_overlay.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 
 /// Focused PAT configuration & append-push screen for `Maganghub-logbook.txt`.
@@ -82,8 +83,11 @@ class _GithubSettingsViewState extends State<GithubSettingsView> {
         final pendingTxt = widget.viewModel.previewPendingTxt();
         final dateFmt = DateFormat('dd MMM yyyy, HH:mm');
 
-        return Scaffold(
-          appBar: AppBar(title: const Text('GitHub Sync (PAT)')),
+        return SavingOverlay(
+          isSaving: isSyncing,
+          message: 'Menyinkronkan dengan GitHub...',
+          child: Scaffold(
+            appBar: AppBar(title: const Text('GitHub Sync (PAT)')),
           body: Form(
             key: _formKey,
             child: ListView(
@@ -308,12 +312,35 @@ class _GithubSettingsViewState extends State<GithubSettingsView> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: isSyncing ? null : _syncMdFromTxt,
+                                icon: const Icon(Icons.sync_alt_rounded),
+                                label: const Text('Sync .md dari .txt'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: isSyncing
+                                    ? null
+                                    : () => _openRemotePreview(context),
+                                icon: const Icon(Icons.visibility_outlined),
+                                label: const Text('Lihat Semua Isi'),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
                 ),
               ],
             ),
+          ),
           ),
         );
       },
@@ -351,6 +378,93 @@ class _GithubSettingsViewState extends State<GithubSettingsView> {
   Future<void> _pushNow() async {
     await _saveOnly();
     await widget.viewModel.pushToGithub(commitMessage: _commitMsgCtrl.text);
+  }
+
+  Future<void> _syncMdFromTxt() async {
+    await _saveOnly();
+    final res = await widget.viewModel.syncMarkdownFromRemoteTxt();
+    if (res != null && mounted) {
+      setState(() => _alsoGenerateMarkdown = true);
+    }
+  }
+
+  Future<void> _openRemotePreview(BuildContext context) async {
+    await _saveOnly();
+    final res = await widget.viewModel.fetchRemoteLogbookPreview();
+    if (res == null || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => DefaultTabController(
+        length: 2,
+        child: Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: SizedBox(
+            width: 520,
+            height: 540,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Isi Logbook di GitHub',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+                const TabBar(
+                  tabs: [
+                    Tab(text: 'Markdown (.md)'),
+                    Tab(text: 'Teks Asli (.txt)'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.all(14),
+                        child: SelectableText(
+                          res.mdContent,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.all(14),
+                        child: SelectableText(
+                          res.txtContent,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

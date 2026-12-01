@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../domain/models/maintenance_log.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/sync_status_badge.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 import 'maintenance_detail_view.dart';
 import 'maintenance_form_sheet.dart';
 
-/// Displays chronological maintenance logs recorded in the logbook.
+/// Displays chronological maintenance logs with color-coded category badges.
 class MaintenanceTab extends StatefulWidget {
   const MaintenanceTab({super.key, required this.viewModel});
 
@@ -34,7 +35,7 @@ class _MaintenanceTabState extends State<MaintenanceTab> {
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Row(
                 children: [
                   FilterChip(
@@ -71,9 +72,9 @@ class _MaintenanceTabState extends State<MaintenanceTab> {
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                       itemCount: logs.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final log = logs[index];
                         final linkedNet = widget.viewModel.findNetworkById(
@@ -115,62 +116,134 @@ class _MaintenanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final dateFmt = DateFormat('dd MMM yyyy, HH:mm');
+    final dateFmt = DateFormat('dd MMM yyyy • HH:mm');
+
+    final (Color accent, IconData typeIcon) = switch (log.type) {
+      MaintenanceType.preventive => (
+        AppTheme.accentEmerald,
+        Icons.verified_user_outlined,
+      ),
+      MaintenanceType.corrective => (
+        AppTheme.accentAmber,
+        Icons.build_outlined,
+      ),
+      MaintenanceType.incident => (
+        const Color(0xFFDC2626),
+        Icons.report_problem_outlined,
+      ),
+      MaintenanceType.upgrade => (
+        AppTheme.primaryIndigo,
+        Icons.system_update_alt_rounded,
+      ),
+    };
 
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                dateFmt.format(log.performedAt),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: accent.withAlpha(26),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(typeIcon, color: accent, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          log.title,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          dateFmt.format(log.performedAt),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                log.title,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 log.actionTaken,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(height: 1.4),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(log.type.label),
-                  ),
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(log.outcome.label),
+                  _PillBadge(label: log.type.label, color: accent),
+                  _PillBadge(
+                    label: log.outcome.label,
+                    color: AppTheme.accentCyan,
                   ),
                   if (linkedSsid != null)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.wifi, size: 14),
-                      label: Text(linkedSsid!),
+                    _PillBadge(
+                      label: linkedSsid!,
+                      color: AppTheme.accentViolet,
+                      icon: Icons.wifi_rounded,
                     ),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PillBadge extends StatelessWidget {
+  const _PillBadge({required this.label, required this.color, this.icon});
+
+  final String label;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withAlpha(24),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }

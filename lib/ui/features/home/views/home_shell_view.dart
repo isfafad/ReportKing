@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../github_sync/views/github_settings_view.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 import '../../logbook/views/daily_logbook_form_sheet.dart';
@@ -11,11 +12,18 @@ import '../../projects/views/project_form_sheet.dart';
 import '../../projects/views/projects_tab.dart';
 import 'dashboard_tab.dart';
 
-/// Main navigation shell with 4 tabs: Beranda, Logbook, Wi-Fi / AP, Project.
+/// Main navigation shell with branded header, theme toggle, and 4 destinations.
 class HomeShellView extends StatefulWidget {
-  const HomeShellView({super.key, required this.viewModel});
+  const HomeShellView({
+    super.key,
+    required this.viewModel,
+    this.isDarkMode = false,
+    this.onToggleTheme,
+  });
 
   final LogbookViewModel viewModel;
+  final bool isDarkMode;
+  final VoidCallback? onToggleTheme;
 
   @override
   State<HomeShellView> createState() => _HomeShellViewState();
@@ -31,6 +39,13 @@ class _HomeShellViewState extends State<HomeShellView> {
     'Project & Capaian',
   ];
 
+  static const _subtitles = [
+    'Engineering & Maganghub Companion',
+    'Catatan aktivitas harian & riwayat alat',
+    'Simpan SSID & sandi perangkat lokal',
+    'Pantau progres & hasil kerja tuntas',
+  ];
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -43,26 +58,103 @@ class _HomeShellViewState extends State<HomeShellView> {
         }
 
         final pending = widget.viewModel.pendingSyncCount;
+        final colorScheme = Theme.of(context).colorScheme;
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(_titles[_currentIndex]),
-            actions: [
-              IconButton(
-                tooltip: 'GitHub Sync',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        GithubSettingsView(viewModel: widget.viewModel),
+            toolbarHeight: 66,
+            titleSpacing: 16,
+            title: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppTheme.primaryIndigo, AppTheme.accentCyan],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primaryIndigo.withAlpha(60),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.bolt_rounded,
+                    color: Colors.white,
+                    size: 22,
                   ),
                 ),
-                icon: Badge.count(
-                  count: pending,
-                  isLabelVisible: pending > 0,
-                  child: const Icon(Icons.cloud_upload_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _titles[_currentIndex],
+                        style: Theme.of(context).appBarTheme.titleTextStyle,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        _subtitles[_currentIndex],
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              if (widget.onToggleTheme != null)
+                IconButton(
+                  tooltip: widget.isDarkMode ? 'Mode Terang' : 'Mode Gelap',
+                  onPressed: widget.onToggleTheme,
+                  icon: Icon(
+                    widget.isDarkMode
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_outlined,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          GithubSettingsView(viewModel: widget.viewModel),
+                    ),
+                  ),
+                  icon: Badge.count(
+                    count: pending,
+                    isLabelVisible: pending > 0,
+                    child: const Icon(Icons.cloud_upload_outlined, size: 18),
+                  ),
+                  label: const Text(
+                    'Sync',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
                 ),
               ),
-              const SizedBox(width: 4),
             ],
           ),
           body: IndexedStack(
@@ -79,35 +171,48 @@ class _HomeShellViewState extends State<HomeShellView> {
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _handleFabPressed(context),
-            icon: const Icon(Icons.add),
-            label: Text(_fabLabel()),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(
+              _fabLabel(),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: (idx) =>
-                setState(() => _currentIndex = idx),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: 'Beranda',
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: colorScheme.outlineVariant.withAlpha(90),
+                ),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.menu_book_outlined),
-                selectedIcon: Icon(Icons.menu_book),
-                label: 'Logbook',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.router_outlined),
-                selectedIcon: Icon(Icons.router),
-                label: 'Wi-Fi / AP',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.assignment_outlined),
-                selectedIcon: Icon(Icons.assignment_turned_in),
-                label: 'Project',
-              ),
-            ],
+            ),
+            child: NavigationBar(
+              height: 68,
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (idx) =>
+                  setState(() => _currentIndex = idx),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.space_dashboard_outlined),
+                  selectedIcon: Icon(Icons.space_dashboard_rounded),
+                  label: 'Beranda',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.menu_book_outlined),
+                  selectedIcon: Icon(Icons.menu_book_rounded),
+                  label: 'Logbook',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.router_outlined),
+                  selectedIcon: Icon(Icons.router_rounded),
+                  label: 'Wi-Fi / AP',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.assignment_outlined),
+                  selectedIcon: Icon(Icons.assignment_turned_in_rounded),
+                  label: 'Project',
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -116,10 +221,10 @@ class _HomeShellViewState extends State<HomeShellView> {
 
   String _fabLabel() {
     return switch (_currentIndex) {
-      1 => 'Logbook',
-      2 => 'Wi-Fi / AP',
-      3 => 'Project',
-      _ => 'Catat',
+      1 => 'Tambah Log',
+      2 => 'Tambah AP',
+      3 => 'Project Baru',
+      _ => 'Catat Baru',
     };
   }
 
@@ -139,33 +244,42 @@ class _HomeShellViewState extends State<HomeShellView> {
   void _showLogbookCreateMenu(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.menu_book),
-              title: const Text('Catat Logbook Harian (Maganghub)'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                DailyLogbookFormSheet.show(
-                  context,
-                  viewModel: widget.viewModel,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.build_circle),
-              title: const Text('Catat Riwayat Perawatan'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                MaintenanceFormSheet.show(
-                  context,
-                  viewModel: widget.viewModel,
-                );
-              },
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SheetOptionTile(
+                icon: Icons.menu_book_rounded,
+                color: AppTheme.primaryIndigo,
+                title: 'Catat Logbook Harian (Maganghub)',
+                subtitle: 'Uraian aktivitas, pembelajaran & kendala',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  DailyLogbookFormSheet.show(
+                    context,
+                    viewModel: widget.viewModel,
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              _SheetOptionTile(
+                icon: Icons.build_circle_rounded,
+                color: AppTheme.accentAmber,
+                title: 'Catat Riwayat Perawatan',
+                subtitle: 'Dokumentasi pengecekan atau perbaikan alat',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  MaintenanceFormSheet.show(
+                    context,
+                    viewModel: widget.viewModel,
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -174,49 +288,129 @@ class _HomeShellViewState extends State<HomeShellView> {
   void _showQuickCreateMenu(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.menu_book),
-              title: const Text('Catat Logbook Harian (Maganghub)'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                DailyLogbookFormSheet.show(
-                  context,
-                  viewModel: widget.viewModel,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.router),
-              title: const Text('Simpan Wi-Fi / Access Point (SSID & Password)'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                NetworkFormSheet.show(context, viewModel: widget.viewModel);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.assignment_turned_in),
-              title: const Text('Catat Project & Hal yang Dituntaskan'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                ProjectFormSheet.show(context, viewModel: widget.viewModel);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.build_circle),
-              title: const Text('Catat Riwayat Perawatan'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                MaintenanceFormSheet.show(
-                  context,
-                  viewModel: widget.viewModel,
-                );
-              },
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SheetOptionTile(
+                icon: Icons.menu_book_rounded,
+                color: AppTheme.primaryIndigo,
+                title: 'Catat Logbook Harian (Maganghub)',
+                subtitle: 'Siap di-append ke Maganghub-logbook.txt',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  DailyLogbookFormSheet.show(
+                    context,
+                    viewModel: widget.viewModel,
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              _SheetOptionTile(
+                icon: Icons.router_rounded,
+                color: AppTheme.accentCyan,
+                title: 'Simpan Wi-Fi / Access Point',
+                subtitle: 'Catat SSID & password secara lokal',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  NetworkFormSheet.show(context, viewModel: widget.viewModel);
+                },
+              ),
+              const SizedBox(height: 8),
+              _SheetOptionTile(
+                icon: Icons.assignment_turned_in_rounded,
+                color: AppTheme.accentEmerald,
+                title: 'Catat Project & Capaian',
+                subtitle: 'Timeline pengerjaan & daftar tuntas',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  ProjectFormSheet.show(context, viewModel: widget.viewModel);
+                },
+              ),
+              const SizedBox(height: 8),
+              _SheetOptionTile(
+                icon: Icons.build_circle_rounded,
+                color: AppTheme.accentAmber,
+                title: 'Catat Riwayat Perawatan',
+                subtitle: 'Temuan masalah, tindakan & jadwal cek',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  MaintenanceFormSheet.show(
+                    context,
+                    viewModel: widget.viewModel,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetOptionTile extends StatelessWidget {
+  const _SheetOptionTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withAlpha(28),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, size: 20),
+            ],
+          ),
         ),
       ),
     );

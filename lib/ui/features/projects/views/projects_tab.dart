@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../domain/models/project_entry.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/sync_status_badge.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 import 'project_detail_view.dart';
 import 'project_form_sheet.dart';
 
-/// Displays documented projects, progress summaries, and accomplished deliverables.
+/// Displays documented projects with visual completion progress bars.
 class ProjectsTab extends StatefulWidget {
   const ProjectsTab({super.key, required this.viewModel});
 
@@ -34,7 +35,7 @@ class _ProjectsTabState extends State<ProjectsTab> {
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Row(
                 children: [
                   FilterChip(
@@ -71,9 +72,9 @@ class _ProjectsTabState extends State<ProjectsTab> {
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                       itemCount: projects.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final project = projects[index];
                         return _ProjectCard(
@@ -109,32 +110,23 @@ class _ProjectCard extends StatelessWidget {
     final dateFmt = DateFormat('dd MMM yyyy');
     final totalDone = project.completedAccomplishmentsCount;
     final totalItems = project.accomplishments.length;
+    final double progress = totalItems == 0
+        ? (project.status == ProjectStatus.completed ? 1.0 : 0.0)
+        : totalDone / totalItems;
 
-    final (Color badgeBg, Color badgeFg) = switch (project.status) {
-      ProjectStatus.completed => (
-        const Color(0xFFE6F4EA),
-        const Color(0xFF137333),
-      ),
-      ProjectStatus.inProgress => (
-        const Color(0xFFE8F0FE),
-        const Color(0xFF1967D2),
-      ),
-      ProjectStatus.planned => (
-        const Color(0xFFF1F3F4),
-        const Color(0xFF5F6368),
-      ),
-      ProjectStatus.onHold => (
-        const Color(0xFFFEF7E0),
-        const Color(0xFFB06000),
-      ),
+    final Color statusColor = switch (project.status) {
+      ProjectStatus.completed => AppTheme.accentEmerald,
+      ProjectStatus.inProgress => AppTheme.primaryIndigo,
+      ProjectStatus.planned => const Color(0xFF64748B),
+      ProjectStatus.onHold => AppTheme.accentAmber,
     };
 
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -142,41 +134,51 @@ class _ProjectCard extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: badgeBg,
+                      color: statusColor.withAlpha(24),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       project.status.label,
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: badgeFg,
+                        fontWeight: FontWeight.w800,
+                        color: statusColor,
                       ),
                     ),
                   ),
                   const Spacer(),
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 13,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
                     dateFmt.format(project.startDate),
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 project.title,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 '${project.clientOrSite} • ${project.category}',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (project.summary.isNotEmpty) ...[
@@ -185,30 +187,42 @@ class _ProjectCard extends StatelessWidget {
                   project.summary,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(height: 1.4),
                 ),
               ],
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 7,
+                  backgroundColor: statusColor.withAlpha(28),
+                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                ),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: [
                   Icon(
-                    Icons.check_circle_outline,
-                    size: 16,
-                    color: colorScheme.primary,
+                    Icons.task_alt_rounded,
+                    size: 15,
+                    color: statusColor,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 5),
                   Text(
                     '$totalDone/$totalItems dituntaskan',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const Spacer(),
                   Icon(
-                    Icons.timeline,
-                    size: 16,
+                    Icons.timeline_rounded,
+                    size: 15,
                     color: colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 4),
@@ -216,6 +230,7 @@ class _ProjectCard extends StatelessWidget {
                     '${project.timelineLogs.length} log progres',
                     style: TextStyle(
                       fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),

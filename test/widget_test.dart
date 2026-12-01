@@ -43,8 +43,13 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(find.text('1/1'), findsOneWidget);
 
+    Finder navTab(String label) => find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
+
     // Navigate to Logbook tab (Harian & Perawatan).
-    await tester.tap(find.text('Logbook'));
+    await tester.tap(navTab('Logbook'));
     await tester.pumpAndSettle();
     expect(find.text('Uraian Aktivitas'), findsOneWidget);
     expect(find.text('Pembelajaran yang Diperoleh'), findsOneWidget);
@@ -56,7 +61,7 @@ void main() {
     expect(find.text('Pengecekan Rutin AP Ruang Kerja Utama'), findsOneWidget);
 
     // Navigate to Wi-Fi / AP tab and reveal SSID password.
-    await tester.tap(find.text('Wi-Fi / AP'));
+    await tester.tap(navTab('Wi-Fi / AP'));
     await tester.pumpAndSettle();
     expect(find.text('KANTOR-AP-01'), findsOneWidget);
 
@@ -65,7 +70,7 @@ void main() {
     expect(find.text('WifiKerja#2026'), findsOneWidget);
 
     // Navigate to Project tab.
-    await tester.tap(find.text('Project'));
+    await tester.tap(navTab('Project'));
     await tester.pumpAndSettle();
     expect(
       find.text('Penataan Ulang 4 Wi-Fi Access Point Kantor'),

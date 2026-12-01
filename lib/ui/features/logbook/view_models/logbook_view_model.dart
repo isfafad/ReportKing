@@ -302,6 +302,46 @@ class LogbookViewModel extends ChangeNotifier {
     }
   }
 
+  Future<({String txtContent, String mdContent})?>
+  syncMarkdownFromRemoteTxt() async {
+    _isSyncing = true;
+    _errorMessage = null;
+    _statusMessage = null;
+    notifyListeners();
+    try {
+      final res = await _repository.syncMarkdownFromRemoteTxt();
+      final shortSha = res.result.commitSha.length > 7
+          ? res.result.commitSha.substring(0, 7)
+          : res.result.commitSha;
+      _statusMessage =
+          'Berhasil menyinkronkan ${githubSettings.mdFilePath} dari seluruh isi ${githubSettings.txtFilePath} ($shortSha).';
+      return (txtContent: res.txtContent, mdContent: res.mdContent);
+    } catch (e) {
+      _errorMessage = e.toString();
+      return null;
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<({String txtContent, String mdContent})?>
+  fetchRemoteLogbookPreview() async {
+    _isSyncing = true;
+    _errorMessage = null;
+    _statusMessage = null;
+    notifyListeners();
+    try {
+      return await _repository.fetchRemoteLogbookPreview();
+    } catch (e) {
+      _errorMessage = e.toString();
+      return null;
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> seedSampleData() async {
     await _repository.seedSampleData();
     _statusMessage = 'Data contoh berhasil dimuat.';

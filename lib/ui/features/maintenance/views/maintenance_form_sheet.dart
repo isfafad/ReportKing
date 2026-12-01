@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../domain/models/maintenance_log.dart';
+import '../../../core/widgets/saving_overlay.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 
 /// Form to record or edit a [MaintenanceLog].
@@ -61,6 +62,7 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
   DateTime? _nextDueDate;
   String? _networkId;
   String? _projectId;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -98,15 +100,21 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
     final networks = widget.viewModel.networks;
     final projects = widget.viewModel.projects;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEdit ? 'Edit Log Perawatan' : 'Catat Perawatan'),
-        actions: [
-          FilledButton(onPressed: _submit, child: const Text('Simpan')),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Form(
+    return SavingOverlay(
+      isSaving: _isSaving,
+      message: 'Menyimpan riwayat perawatan...',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isEdit ? 'Edit Log Perawatan' : 'Catat Perawatan'),
+          actions: [
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: const Text('Simpan'),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -289,6 +297,7 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -323,27 +332,35 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    final now = DateTime.now();
-    final existing = widget.existing;
-    final entry = MaintenanceLog(
-      id: existing?.id ?? _uuid.v4(),
-      title: _titleCtrl.text.trim(),
-      type: _type,
-      networkId: _networkId,
-      projectId: _projectId,
-      siteName: _siteCtrl.text.trim(),
-      performedAt: _performedAt,
-      issueFound: _issueCtrl.text.trim(),
-      actionTaken: _actionCtrl.text.trim(),
-      partsReplaced: _partsCtrl.text.trim(),
-      outcome: _outcome,
-      nextDueDate: _nextDueDate,
-      notes: _notesCtrl.text.trim(),
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    );
-    await widget.viewModel.saveMaintenanceLog(entry);
-    if (mounted) Navigator.of(context).pop();
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    try {
+      final now = DateTime.now();
+      final existing = widget.existing;
+      final entry = MaintenanceLog(
+        id: existing?.id ?? _uuid.v4(),
+        title: _titleCtrl.text.trim(),
+        type: _type,
+        networkId: _networkId,
+        projectId: _projectId,
+        siteName: _siteCtrl.text.trim(),
+        performedAt: _performedAt,
+        issueFound: _issueCtrl.text.trim(),
+        actionTaken: _actionCtrl.text.trim(),
+        partsReplaced: _partsCtrl.text.trim(),
+        outcome: _outcome,
+        nextDueDate: _nextDueDate,
+        notes: _notesCtrl.text.trim(),
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      );
+      await Future.wait([
+        widget.viewModel.saveMaintenanceLog(entry),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }

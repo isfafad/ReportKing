@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../domain/models/daily_logbook_entry.dart';
+import '../../../core/widgets/saving_overlay.dart';
 import '../view_models/logbook_view_model.dart';
 
 /// Modal form to create or edit a Maganghub [DailyLogbookEntry].
@@ -70,6 +71,7 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
   late final TextEditingController _obstaclesCtrl;
   String? _projectId;
   String? _networkId;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -105,15 +107,25 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
     final projects = widget.viewModel.projects;
     final networks = widget.viewModel.networks;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEdit ? 'Edit Logbook Harian' : 'Catat Logbook Harian'),
-        actions: [
-          FilledButton(onPressed: _submit, child: const Text('Simpan')),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Form(
+    final savingLabel = widget.viewModel.githubSettings.autoPush
+        ? 'Menyimpan & push ke GitHub...'
+        : 'Menyimpan logbook...';
+
+    return SavingOverlay(
+      isSaving: _isSaving,
+      message: savingLabel,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isEdit ? 'Edit Logbook Harian' : 'Catat Logbook Harian'),
+          actions: [
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: const Text('Simpan'),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -216,6 +228,7 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -240,21 +253,29 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    final now = DateTime.now();
-    final existing = widget.existing;
-    final entry = DailyLogbookEntry(
-      id: existing?.id ?? _uuid.v4(),
-      date: _date,
-      activities: _parseActivities(_activitiesCtrl.text),
-      learning: _learningCtrl.text.trim(),
-      obstacles: _obstaclesCtrl.text.trim(),
-      projectId: _projectId,
-      networkId: _networkId,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    );
-    await widget.viewModel.saveDailyLog(entry);
-    if (mounted) Navigator.of(context).pop();
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    try {
+      final now = DateTime.now();
+      final existing = widget.existing;
+      final entry = DailyLogbookEntry(
+        id: existing?.id ?? _uuid.v4(),
+        date: _date,
+        activities: _parseActivities(_activitiesCtrl.text),
+        learning: _learningCtrl.text.trim(),
+        obstacles: _obstaclesCtrl.text.trim(),
+        projectId: _projectId,
+        networkId: _networkId,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      );
+      await Future.wait([
+        widget.viewModel.saveDailyLog(entry),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../domain/models/network_entry.dart';
+import '../../../core/widgets/saving_overlay.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 
 /// Simple modal form to store a Wi-Fi / Access Point SSID and password locally.
@@ -45,6 +46,7 @@ class _NetworkFormSheetState extends State<NetworkFormSheet> {
   late bool _isAccessPoint;
   late NetworkSecurityType _securityType;
   bool _obscureWifiPass = true;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -70,15 +72,21 @@ class _NetworkFormSheetState extends State<NetworkFormSheet> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.existing != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEdit ? 'Edit Wi-Fi / AP' : 'Tambah Wi-Fi / AP'),
-        actions: [
-          FilledButton(onPressed: _submit, child: const Text('Simpan')),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Form(
+    return SavingOverlay(
+      isSaving: _isSaving,
+      message: 'Menyimpan Wi-Fi / AP...',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isEdit ? 'Edit Wi-Fi / AP' : 'Tambah Wi-Fi / AP'),
+          actions: [
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: const Text('Simpan'),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -156,33 +164,42 @@ class _NetworkFormSheetState extends State<NetworkFormSheet> {
           ],
         ),
       ),
+      ),
     );
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    final now = DateTime.now();
-    final existing = widget.existing;
-    final entry = (existing ??
-            NetworkEntry(
-              id: _uuid.v4(),
-              siteName: '',
-              ssid: '',
-              password: '',
-              createdAt: now,
-              updatedAt: now,
-            ))
-        .copyWith(
-          siteName: _siteCtrl.text.trim(),
-          ssid: _ssidCtrl.text.trim(),
-          password: _passwordCtrl.text,
-          isAccessPoint: _isAccessPoint,
-          securityType: _securityType,
-          notes: _notesCtrl.text.trim(),
-          updatedAt: now,
-        );
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    try {
+      final now = DateTime.now();
+      final existing = widget.existing;
+      final entry = (existing ??
+              NetworkEntry(
+                id: _uuid.v4(),
+                siteName: '',
+                ssid: '',
+                password: '',
+                createdAt: now,
+                updatedAt: now,
+              ))
+          .copyWith(
+            siteName: _siteCtrl.text.trim(),
+            ssid: _ssidCtrl.text.trim(),
+            password: _passwordCtrl.text,
+            isAccessPoint: _isAccessPoint,
+            securityType: _securityType,
+            notes: _notesCtrl.text.trim(),
+            updatedAt: now,
+          );
 
-    await widget.viewModel.saveNetwork(entry);
-    if (mounted) Navigator.of(context).pop();
+      await Future.wait([
+        widget.viewModel.saveNetwork(entry),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }

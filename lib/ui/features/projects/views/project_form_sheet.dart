@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../domain/models/project_entry.dart';
+import '../../../core/widgets/saving_overlay.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 
 /// Form screen for creating or editing a [ProjectEntry].
@@ -43,6 +44,7 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
   late ProjectStatus _status;
   late DateTime _startDate;
   DateTime? _endDate;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -75,15 +77,21 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
     final isEdit = widget.existing != null;
     final dateFmt = DateFormat('dd MMM yyyy');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEdit ? 'Edit Project' : 'Tambah Project'),
-        actions: [
-          FilledButton(onPressed: _submit, child: const Text('Simpan')),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Form(
+    return SavingOverlay(
+      isSaving: _isSaving,
+      message: 'Menyimpan project...',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isEdit ? 'Edit Project' : 'Tambah Project'),
+          actions: [
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: const Text('Simpan'),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -190,6 +198,7 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -212,27 +221,35 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    final now = DateTime.now();
-    final existing = widget.existing;
-    final entry = ProjectEntry(
-      id: existing?.id ?? _uuid.v4(),
-      title: _titleCtrl.text.trim(),
-      clientOrSite: _clientCtrl.text.trim(),
-      category: _categoryCtrl.text.trim().isEmpty
-          ? 'Umum'
-          : _categoryCtrl.text.trim(),
-      status: _status,
-      startDate: _startDate,
-      endDate: _endDate,
-      summary: _summaryCtrl.text.trim(),
-      howItRanSummary: _howItRanCtrl.text.trim(),
-      timelineLogs: existing?.timelineLogs ?? const [],
-      accomplishments: existing?.accomplishments ?? const [],
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    );
-    await widget.viewModel.saveProject(entry);
-    if (mounted) Navigator.of(context).pop();
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    try {
+      final now = DateTime.now();
+      final existing = widget.existing;
+      final entry = ProjectEntry(
+        id: existing?.id ?? _uuid.v4(),
+        title: _titleCtrl.text.trim(),
+        clientOrSite: _clientCtrl.text.trim(),
+        category: _categoryCtrl.text.trim().isEmpty
+            ? 'Umum'
+            : _categoryCtrl.text.trim(),
+        status: _status,
+        startDate: _startDate,
+        endDate: _endDate,
+        summary: _summaryCtrl.text.trim(),
+        howItRanSummary: _howItRanCtrl.text.trim(),
+        timelineLogs: existing?.timelineLogs ?? const [],
+        accomplishments: existing?.accomplishments ?? const [],
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      );
+      await Future.wait([
+        widget.viewModel.saveProject(entry),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }

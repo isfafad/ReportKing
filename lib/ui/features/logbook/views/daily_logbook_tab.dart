@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../domain/models/daily_logbook_entry.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/sync_status_badge.dart';
 import '../../maintenance/views/maintenance_tab.dart';
 import '../view_models/logbook_view_model.dart';
@@ -23,28 +24,37 @@ class _LogbookSectionTabState extends State<LogbookSectionTab> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(
-                  value: 0,
-                  icon: Icon(Icons.menu_book_outlined),
-                  label: Text('Logbook Harian'),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withAlpha(130),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SegmentPillButton(
+                    icon: Icons.menu_book_rounded,
+                    label: 'Logbook Harian',
+                    selected: _segment == 0,
+                    onTap: () => setState(() => _segment = 0),
+                  ),
                 ),
-                ButtonSegment(
-                  value: 1,
-                  icon: Icon(Icons.build_circle_outlined),
-                  label: Text('Riwayat Perawatan'),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _SegmentPillButton(
+                    icon: Icons.build_circle_outlined,
+                    label: 'Riwayat Perawatan',
+                    selected: _segment == 1,
+                    onTap: () => setState(() => _segment = 1),
+                  ),
                 ),
               ],
-              selected: {_segment},
-              onSelectionChanged: (set) =>
-                  setState(() => _segment = set.first),
             ),
           ),
         ),
@@ -54,6 +64,75 @@ class _LogbookSectionTabState extends State<LogbookSectionTab> {
               : MaintenanceTab(viewModel: widget.viewModel),
         ),
       ],
+    );
+  }
+}
+
+class _SegmentPillButton extends StatelessWidget {
+  const _SegmentPillButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: selected ? Theme.of(context).cardTheme.color : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: Colors.black.withAlpha(14),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 17,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -71,7 +150,7 @@ class _DailyLogbookList extends StatelessWidget {
         final entries = viewModel.dailyLogs;
         if (entries.isEmpty) {
           return EmptyStateView(
-            icon: Icons.menu_book_outlined,
+            icon: Icons.menu_book_rounded,
             title: 'Belum ada Logbook Harian',
             subtitle:
                 'Catat Uraian Aktivitas, Pembelajaran yang Diperoleh, dan Kendala yang Dialami dengan format Maganghub-logbook.txt.',
@@ -82,9 +161,9 @@ class _DailyLogbookList extends StatelessWidget {
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           itemCount: entries.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final entry = entries[index];
             return _DailyLogbookCard(
@@ -152,26 +231,58 @@ class _DailyLogbookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateStr = DateFormat('dd/MM/yy').format(entry.date);
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Text(
-                  dateStr,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: colorScheme.primary,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppTheme.primaryIndigo, AppTheme.accentCyan],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 13,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        dateStr,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const Spacer(),
                 SyncStatusBadge(status: entry.syncStatus),
+                IconButton(
+                  tooltip: 'Salin Format .txt',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      _copy(context, formattedTxt, 'Format .txt disalin'),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                ),
                 PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
                   onSelected: (value) {
                     if (value == 'copy_txt') {
                       _copy(context, formattedTxt, 'Format .txt disalin');
@@ -204,45 +315,166 @@ class _DailyLogbookCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Uraian Aktivitas',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            ...entry.activities.map(
-              (act) => Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text('- $act'),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF1E3A8A).withAlpha(75)
+                    : const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFF3B82F6).withAlpha(65),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.checklist_rounded,
+                        size: 15,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF1D4ED8),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Uraian Aktivitas',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : const Color(0xFF1D4ED8),
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ...entry.activities.map(
+                    (act) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            margin: const EdgeInsets.only(top: 6, right: 8),
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : const Color(0xFF2563EB),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              act,
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodySmall?.copyWith(height: 1.4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Pembelajaran yang Diperoleh',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF064E3B).withAlpha(80)
+                    : const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppTheme.accentEmerald.withAlpha(60),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 15,
+                        color: AppTheme.accentEmerald,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Pembelajaran yang Diperoleh',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.accentEmerald,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    entry.learning,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(height: 1.4),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              entry.learning,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Kendala yang Dialami',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              entry.obstacles,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF78350F).withAlpha(75)
+                    : const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.accentAmber.withAlpha(65)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        size: 15,
+                        color: AppTheme.accentAmber,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Kendala yang Dialami',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.accentAmber,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    entry.obstacles,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(height: 1.4),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

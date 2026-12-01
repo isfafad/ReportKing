@@ -3,12 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../domain/models/network_entry.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/sync_status_badge.dart';
 import '../../logbook/view_models/logbook_view_model.dart';
 import 'network_detail_view.dart';
 import 'network_form_sheet.dart';
 
-/// Displays locally saved Wi-Fi / Access Point SSIDs and passwords.
+/// Displays locally saved Wi-Fi / Access Point SSIDs and passwords with sleek pass cards.
 class NetworksTab extends StatefulWidget {
   const NetworksTab({super.key, required this.viewModel});
 
@@ -45,16 +46,16 @@ class _NetworksTabState extends State<NetworksTab> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: TextField(
                 controller: _searchController,
                 onChanged: (value) => setState(() => _query = value),
                 decoration: InputDecoration(
-                  hintText: 'Cari nama AP, lokasi, atau SSID...',
-                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Cari nama AP, ruangan, atau SSID...',
+                  prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(Icons.clear_rounded),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _query = '');
@@ -67,7 +68,7 @@ class _NetworksTabState extends State<NetworksTab> {
             Expanded(
               child: filtered.isEmpty
                   ? EmptyStateView(
-                      icon: Icons.router_outlined,
+                      icon: Icons.router_rounded,
                       title: _query.isEmpty
                           ? 'Belum ada data Wi-Fi / AP'
                           : 'Wi-Fi tidak ditemukan',
@@ -83,9 +84,9 @@ class _NetworksTabState extends State<NetworksTab> {
                           : null,
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final net = filtered[index];
                         final isRevealed = _revealedIds.contains(net.id);
@@ -140,39 +141,75 @@ class _NetworksTabState extends State<NetworksTab> {
   void _showWifiQrDialog(BuildContext context, NetworkEntry network) {
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(network.ssid),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${network.siteName} • ${network.isAccessPoint ? 'Access Point' : 'Router'}',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: 210,
-              height: 210,
-              child: QrImageView(
-                data: network.toWifiQrPayload(),
-                version: QrVersions.auto,
-                backgroundColor: Colors.white,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentCyan.withAlpha(24),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  network.isAccessPoint ? 'Access Point' : 'Router Wi-Fi',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    color: AppTheme.accentCyan,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Scan QR ini dari kamera HP untuk terhubung ke Wi-Fi.',
-              textAlign: TextAlign.center,
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Tutup'),
+              const SizedBox(height: 10),
+              Text(
+                network.ssid,
+                style: Theme.of(
+                  ctx,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              Text(
+                network.siteName,
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                width: 210,
+                height: 210,
+                child: QrImageView(
+                  data: network.toWifiQrPayload(),
+                  version: QrVersions.auto,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Scan QR ini dari kamera HP untuk langsung terhubung.',
+                textAlign: TextAlign.center,
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Selesai'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -206,25 +243,33 @@ class _NetworkCard extends StatelessWidget {
 
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.router_outlined,
-                      size: 20,
-                      color: colorScheme.onPrimaryContainer,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [AppTheme.accentCyan, AppTheme.primaryIndigo],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.router_rounded,
+                      size: 22,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,8 +277,12 @@ class _NetworkCard extends StatelessWidget {
                         Text(
                           network.ssid,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                              ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           network.siteName,
                           style: Theme.of(context).textTheme.bodySmall
@@ -244,12 +293,12 @@ class _NetworkCard extends StatelessWidget {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: network.isAccessPoint
-                          ? const Color(0xFFE8F0FE)
+                          ? AppTheme.accentEmerald.withAlpha(24)
                           : colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -257,35 +306,41 @@ class _NetworkCard extends StatelessWidget {
                       network.isAccessPoint ? 'Access Point' : 'Router',
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: network.isAccessPoint
-                            ? const Color(0xFF1967D2)
+                            ? AppTheme.accentEmerald
                             : colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 12,
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withAlpha(110),
-                  borderRadius: BorderRadius.circular(10),
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.key_outlined, size: 16),
-                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.vpn_key_rounded,
+                      size: 16,
+                      color: Color(0xFF38BDF8),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         masked,
                         style: const TextStyle(
                           fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          fontSize: 13.5,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -302,33 +357,54 @@ class _NetworkCard extends StatelessWidget {
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
                           size: 18,
+                          color: Colors.white70,
                         ),
                       ),
                       IconButton(
                         tooltip: 'Salin Password',
                         visualDensity: VisualDensity.compact,
                         onPressed: onCopyPassword,
-                        icon: const Icon(Icons.copy_outlined, size: 18),
+                        icon: const Icon(
+                          Icons.copy_rounded,
+                          size: 17,
+                          color: Colors.white70,
+                        ),
                       ),
                     ],
                     IconButton(
                       tooltip: 'QR Code Wi-Fi',
                       visualDensity: VisualDensity.compact,
                       onPressed: onShowQr,
-                      icon: const Icon(Icons.qr_code_2, size: 20),
+                      icon: const Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 20,
+                        color: Color(0xFF38BDF8),
+                      ),
                     ),
                   ],
                 ),
               ),
               if (network.notes.trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  network.notes.trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        network.notes.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ],

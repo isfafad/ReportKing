@@ -154,8 +154,109 @@ Perbedaan konfigurasi server block Nginx.
       final mdItem = pushedTree!.firstWhere(
         (e) => e['path'] == 'Maganghub-logbook.md',
       );
-      expect(mdItem['content'], contains('## 30/11/26'));
+      final mdContent = mdItem['content'] as String;
+      // Both historical (25/11/26) and new (30/11/26) entries from .txt appear in .md.
+      expect(mdContent, contains('## 25/11/26'));
+      expect(mdContent, contains('## 30/11/26'));
+      expect(mdContent, contains('Menyusun panduan deployment R&D, QMS, dan HRIS.'));
       expect(repo.bundle.dailyLogs.first.syncStatus, SyncStatus.synced);
+    });
+
+    test('syncMarkdownFromRemoteTxt regenerates .md directly from GitHub .txt', () async {
+      const remoteTxt = '''24/11/26
+Uraian Aktivitas
+- Aktivitas lama di GitHub.
+
+Pembelajaran yang Diperoleh
+Pelajaran lama.
+
+Kendala yang Dialami
+Kendala lama.
+''';
+      List<Map<String, dynamic>>? pushedTree;
+
+      final mockClient = MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'GET' && path == '/repos/alice/maganghub') {
+          return http.Response(
+            jsonEncode({
+              'full_name': 'alice/maganghub',
+              'private': false,
+              'default_branch': 'main',
+            }),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            path == '/repos/alice/maganghub/contents/Maganghub-logbook.txt') {
+          return http.Response(
+            jsonEncode({
+              'content': base64Encode(utf8.encode(remoteTxt)),
+              'encoding': 'base64',
+            }),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            path == '/repos/alice/maganghub/git/ref/heads/main') {
+          return http.Response(
+            jsonEncode({
+              'object': {'sha': 'head-sha-1'},
+            }),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            path == '/repos/alice/maganghub/git/commits/head-sha-1') {
+          return http.Response(
+            jsonEncode({
+              'tree': {'sha': 'base-tree-sha-1'},
+            }),
+            200,
+          );
+        }
+        if (request.method == 'POST' &&
+            path == '/repos/alice/maganghub/git/trees') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          pushedTree = (body['tree'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+          return http.Response(jsonEncode({'sha': 'new-tree-sha-2'}), 201);
+        }
+        if (request.method == 'POST' &&
+            path == '/repos/alice/maganghub/git/commits') {
+          return http.Response(jsonEncode({'sha': 'new-commit-sha-4'}), 201);
+        }
+        if (request.method == 'PATCH' &&
+            path == '/repos/alice/maganghub/git/refs/heads/main') {
+          return http.Response(jsonEncode({'ref': 'refs/heads/main'}), 200);
+        }
+        return http.Response('Unexpected ${request.method} $path', 500);
+      });
+
+      final repo = LogbookRepository(
+        localStore: InMemoryLogbookLocalStore(),
+        secretStore: InMemorySecretStore(),
+        githubApiService: GithubApiService(client: mockClient),
+      );
+      await repo.load();
+      await repo.saveGithubConfig(
+        settings: const GithubSettings(
+          owner: 'alice',
+          repo: 'maganghub',
+          branch: 'main',
+          txtFilePath: 'Maganghub-logbook.txt',
+          mdFilePath: 'Maganghub-logbook.md',
+        ),
+        token: 'ghp_test_token',
+      );
+
+      final synced = await repo.syncMarkdownFromRemoteTxt();
+
+      expect(synced.result.commitSha, equals('new-commit-sha-4'));
+      expect(synced.mdContent, contains('## 24/11/26'));
+      expect(synced.mdContent, contains('Aktivitas lama di GitHub.'));
+      expect(pushedTree!.length, equals(1));
+      expect(pushedTree!.first['path'], equals('Maganghub-logbook.md'));
     });
   });
 }
