@@ -85,22 +85,13 @@ class _SegmentPillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 160),
       decoration: BoxDecoration(
         color: selected ? Theme.of(context).cardTheme.color : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: selected
-            ? [
-                BoxShadow(
-                  color: Colors.black.withAlpha(14),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
@@ -160,26 +151,85 @@ class _DailyLogbookList extends StatelessWidget {
           );
         }
 
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-          itemCount: entries.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final entry = entries[index];
-            return _DailyLogbookCard(
-              entry: entry,
-              formattedTxt: viewModel.formatEntryTxt(entry),
-              formattedMd: viewModel.formatEntryMarkdown(entry),
-              onEdit: () => DailyLogbookFormSheet.show(
-                context,
-                viewModel: viewModel,
-                existing: entry,
-              ),
-              onDelete: () => _confirmDelete(context, entry),
-            );
-          },
+        // Disable Android 12+ StretchingOverscrollIndicator which hitches on fast fling-to-edge,
+        // and use smooth BouncingScrollPhysics with minimal per-item delegate overhead.
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            addAutomaticKeepAlives: false,
+            addSemanticIndexes: false,
+            itemCount: entries.length,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              return Padding(
+                key: ValueKey(entry.id),
+                padding: EdgeInsets.only(
+                  bottom: index == entries.length - 1 ? 0 : 12,
+                ),
+                child: _DailyLogbookCard(
+                  entry: entry,
+                  onCopyTxt: () => _copy(
+                    context,
+                    viewModel.formatEntryTxt(entry),
+                    'Format .txt disalin',
+                  ),
+                  onOpenActions: () => _showEntryActionsSheet(context, entry),
+                ),
+              );
+            },
+          ),
         );
       },
+    );
+  }
+
+  Future<void> _copy(BuildContext context, String text, String msg) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  void _showEntryActionsSheet(BuildContext context, DailyLogbookEntry entry) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                DailyLogbookFormSheet.show(
+                  context,
+                  viewModel: viewModel,
+                  existing: entry,
+                );
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+              title: Text(
+                'Hapus',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _confirmDelete(context, entry);
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -213,27 +263,70 @@ class _DailyLogbookList extends StatelessWidget {
   }
 }
 
-class _DailyLogbookCard extends StatelessWidget {
+/// Ultra-lightweight logbook card with a single State managing all 3 expandable boxes.
+class _DailyLogbookCard extends StatefulWidget {
   const _DailyLogbookCard({
     required this.entry,
-    required this.formattedTxt,
-    required this.formattedMd,
-    required this.onEdit,
-    required this.onDelete,
+    required this.onCopyTxt,
+    required this.onOpenActions,
   });
 
   final DailyLogbookEntry entry;
-  final String formattedTxt;
-  final String formattedMd;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onCopyTxt;
+  final VoidCallback onOpenActions;
+
+  @override
+  State<_DailyLogbookCard> createState() => _DailyLogbookCardState();
+}
+
+class _DailyLogbookCardState extends State<_DailyLogbookCard> {
+  static final DateFormat _dateFmt = DateFormat('dd/MM/yy');
+
+  // Bitmask for sections 0 (activities), 1 (learning), 2 (obstacles).
+  int _animatedMask = 0;
+  int _expandedMask = 0;
+
+  bool _isAnimated(int idx) => (_animatedMask & (1 << idx)) != 0;
+  bool _isExpanded(int idx) => (_expandedMask & (1 << idx)) != 0;
+
+  void _toggleSection(int idx) {
+    final bit = 1 << idx;
+    if ((_animatedMask & bit) == 0) {
+      setState(() => _animatedMask |= bit);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _expandedMask |= bit);
+      });
+      return;
+    }
+    setState(() => _expandedMask ^= bit);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final dateStr = DateFormat('dd/MM/yy').format(entry.date);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bodyStyle = theme.textTheme.bodySmall?.copyWith(height: 1.4);
+    final labelBaseStyle = theme.textTheme.labelMedium;
+    final entry = widget.entry;
+    final dateStr = _dateFmt.format(entry.date);
 
-    return Card(
+    final activitiesPreview = entry.activities.isEmpty
+        ? '-'
+        : entry.activities.take(3).map((a) => '• $a').join('\n');
+
+    final blueAccent = isDark
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF1D4ED8);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+              .withAlpha(200),
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -241,240 +334,134 @@ class _DailyLogbookCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
+                DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppTheme.primaryIndigo, AppTheme.accentCyan],
-                    ),
+                    color: AppTheme.primaryIndigo,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.calendar_today_rounded,
-                        size: 13,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        dateStr,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 13,
                           color: Colors.white,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Text(
+                          dateStr,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const Spacer(),
                 SyncStatusBadge(status: entry.syncStatus),
-                IconButton(
-                  tooltip: 'Salin Format .txt',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () =>
-                      _copy(context, formattedTxt, 'Format .txt disalin'),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onCopyTxt,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.copy_rounded,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-                PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  onSelected: (value) {
-                    if (value == 'copy_txt') {
-                      _copy(context, formattedTxt, 'Format .txt disalin');
-                    } else if (value == 'copy_md') {
-                      _copy(context, formattedMd, 'Format .md disalin');
-                    } else if (value == 'preview') {
-                      _showPreviewDialog(context);
-                    } else if (value == 'edit') {
-                      onEdit();
-                    } else if (value == 'delete') {
-                      onDelete();
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'preview',
-                      child: Text('Preview Format .txt / .md'),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onOpenActions,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.more_vert_rounded,
+                      size: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    PopupMenuItem(
-                      value: 'copy_txt',
-                      child: Text('Salin Format .txt'),
-                    ),
-                    PopupMenuItem(
-                      value: 'copy_md',
-                      child: Text('Salin Format .md'),
-                    ),
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                  ],
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E3A8A).withAlpha(75)
-                    : const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFF3B82F6).withAlpha(65),
-                ),
-              ),
-              child: Column(
+            _buildSectionBox(
+              index: 0,
+              icon: Icons.checklist_rounded,
+              title: 'Uraian Aktivitas',
+              accentColor: blueAccent,
+              bgColor: isDark
+                  ? const Color(0xFF1E3A8A).withAlpha(75)
+                  : const Color(0xFFEFF6FF),
+              borderColor: const Color(0xFF3B82F6).withAlpha(65),
+              labelBaseStyle: labelBaseStyle,
+              bodyStyle: bodyStyle,
+              collapsedText: activitiesPreview,
+              expandedBuilder: () => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.checklist_rounded,
-                        size: 15,
-                        color: isDark
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF1D4ED8),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Uraian Aktivitas',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? const Color(0xFF60A5FA)
-                                  : const Color(0xFF1D4ED8),
+                children: entry.activities
+                    .map(
+                      (act) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 6, right: 8),
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: blueAccent,
+                              ),
                             ),
+                            Expanded(child: Text(act, style: bodyStyle)),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ...entry.activities.map(
-                    (act) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            margin: const EdgeInsets.only(top: 6, right: 8),
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isDark
-                                  ? const Color(0xFF60A5FA)
-                                  : const Color(0xFF2563EB),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              act,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.copyWith(height: 1.4),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                    )
+                    .toList(),
               ),
             ),
             const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF064E3B).withAlpha(80)
-                    : const Color(0xFFECFDF5),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppTheme.accentEmerald.withAlpha(60),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.lightbulb_outline_rounded,
-                        size: 15,
-                        color: AppTheme.accentEmerald,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Pembelajaran yang Diperoleh',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.accentEmerald,
-                            ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    entry.learning,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(height: 1.4),
-                  ),
-                ],
-              ),
+            _buildSectionBox(
+              index: 1,
+              icon: Icons.lightbulb_outline_rounded,
+              title: 'Pembelajaran yang Diperoleh',
+              accentColor: AppTheme.accentEmerald,
+              bgColor: isDark
+                  ? const Color(0xFF064E3B).withAlpha(80)
+                  : const Color(0xFFECFDF5),
+              borderColor: AppTheme.accentEmerald.withAlpha(60),
+              labelBaseStyle: labelBaseStyle,
+              bodyStyle: bodyStyle,
+              collapsedText: entry.learning,
+              expandedBuilder: () => Text(entry.learning, style: bodyStyle),
             ),
             const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF78350F).withAlpha(75)
-                    : const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.accentAmber.withAlpha(65)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 15,
-                        color: AppTheme.accentAmber,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Kendala yang Dialami',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.accentAmber,
-                            ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    entry.obstacles,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(height: 1.4),
-                  ),
-                ],
-              ),
+            _buildSectionBox(
+              index: 2,
+              icon: Icons.warning_amber_rounded,
+              title: 'Kendala yang Dialami',
+              accentColor: AppTheme.accentAmber,
+              bgColor: isDark
+                  ? const Color(0xFF78350F).withAlpha(75)
+                  : const Color(0xFFFFFBEB),
+              borderColor: AppTheme.accentAmber.withAlpha(65),
+              labelBaseStyle: labelBaseStyle,
+              bodyStyle: bodyStyle,
+              collapsedText: entry.obstacles,
+              expandedBuilder: () => Text(entry.obstacles, style: bodyStyle),
             ),
           ],
         ),
@@ -482,36 +469,115 @@ class _DailyLogbookCard extends StatelessWidget {
     );
   }
 
-  Future<void> _copy(BuildContext context, String text, String msg) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
+  Widget _buildSectionBox({
+    required int index,
+    required IconData icon,
+    required String title,
+    required Color accentColor,
+    required Color bgColor,
+    required Color borderColor,
+    required TextStyle? labelBaseStyle,
+    required TextStyle? bodyStyle,
+    required String collapsedText,
+    required Widget Function() expandedBuilder,
+  }) {
+    final animated = _isAnimated(index);
+    final expanded = _isExpanded(index);
+    final previewWidget = Text(
+      collapsedText,
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+      style: bodyStyle,
+    );
 
-  void _showPreviewDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Preview Format Maganghub'),
-        content: SingleChildScrollView(
-          child: SelectableText(
-            formattedTxt,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 15, color: accentColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: labelBaseStyle?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            if (animated)
+              AnimatedCrossFade(
+                duration: const Duration(milliseconds: 200),
+                firstCurve: Curves.easeOut,
+                secondCurve: Curves.easeOut,
+                sizeCurve: Curves.easeOutCubic,
+                crossFadeState: expanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                firstChild: previewWidget,
+                secondChild: expandedBuilder(),
+              )
+            else
+              previewWidget,
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _toggleSection(index),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        expanded ? 'Tutup detail' : 'Lihat detail',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      if (animated)
+                        AnimatedRotation(
+                          turns: expanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: accentColor,
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: accentColor,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: formattedTxt));
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('Salin .txt'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Tutup'),
-          ),
-        ],
       ),
     );
   }

@@ -133,12 +133,19 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<MaintenanceType>(
+                    isExpanded: true,
                     initialValue: _type,
                     decoration: const InputDecoration(labelText: 'Jenis'),
                     items: MaintenanceType.values
                         .map(
-                          (e) =>
-                              DropdownMenuItem(value: e, child: Text(e.label)),
+                          (e) => DropdownMenuItem(
+                            value: e,
+                            child: Text(
+                              e.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {
@@ -149,12 +156,19 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<MaintenanceOutcome>(
+                    isExpanded: true,
                     initialValue: _outcome,
                     decoration: const InputDecoration(labelText: 'Hasil'),
                     items: MaintenanceOutcome.values
                         .map(
-                          (e) =>
-                              DropdownMenuItem(value: e, child: Text(e.label)),
+                          (e) => DropdownMenuItem(
+                            value: e,
+                            child: Text(
+                              e.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {
@@ -175,6 +189,7 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
             const SizedBox(height: 12),
             if (networks.isNotEmpty) ...[
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: networks.any((n) => n.id == _networkId)
                     ? _networkId
                     : null,
@@ -184,12 +199,20 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Tidak ada'),
+                    child: Text(
+                      'Tidak ada',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   ...networks.map(
                     (n) => DropdownMenuItem<String?>(
                       value: n.id,
-                      child: Text('${n.siteName} (${n.ssid})'),
+                      child: Text(
+                        '${n.siteName} (${n.ssid})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -209,6 +232,7 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
             ],
             if (projects.isNotEmpty) ...[
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: projects.any((p) => p.id == _projectId)
                     ? _projectId
                     : null,
@@ -218,12 +242,20 @@ class _MaintenanceFormSheetState extends State<MaintenanceFormSheet> {
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Tidak ada'),
+                    child: Text(
+                      'Tidak ada',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   ...projects.map(
                     (p) => DropdownMenuItem<String?>(
                       value: p.id,
-                      child: Text(p.title),
+                      child: Text(
+                        p.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],

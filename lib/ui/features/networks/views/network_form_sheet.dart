@@ -130,11 +130,19 @@ class _NetworkFormSheetState extends State<NetworkFormSheet> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<NetworkSecurityType>(
+              isExpanded: true,
               initialValue: _securityType,
               decoration: const InputDecoration(labelText: 'Keamanan Wi-Fi'),
               items: NetworkSecurityType.values
                   .map(
-                    (e) => DropdownMenuItem(value: e, child: Text(e.label)),
+                    (e) => DropdownMenuItem(
+                      value: e,
+                      child: Text(
+                        e.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   )
                   .toList(),
               onChanged: (v) {

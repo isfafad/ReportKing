@@ -180,6 +180,7 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
             if (projects.isNotEmpty) ...[
               const SizedBox(height: 14),
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: projects.any((p) => p.id == _projectId)
                     ? _projectId
                     : null,
@@ -189,12 +190,20 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Tidak ada'),
+                    child: Text(
+                      'Tidak ada',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   ...projects.map(
                     (p) => DropdownMenuItem<String?>(
                       value: p.id,
-                      child: Text(p.title),
+                      child: Text(
+                        p.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -204,6 +213,7 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
             if (networks.isNotEmpty) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: networks.any((n) => n.id == _networkId)
                     ? _networkId
                     : null,
@@ -213,12 +223,20 @@ class _DailyLogbookFormSheetState extends State<DailyLogbookFormSheet> {
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Tidak ada'),
+                    child: Text(
+                      'Tidak ada',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   ...networks.map(
                     (n) => DropdownMenuItem<String?>(
                       value: n.id,
-                      child: Text('${n.siteName} (${n.ssid})'),
+                      child: Text(
+                        '${n.siteName} (${n.ssid})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],

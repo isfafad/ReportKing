@@ -129,12 +129,19 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<ProjectStatus>(
+                    isExpanded: true,
                     initialValue: _status,
                     decoration: const InputDecoration(labelText: 'Status'),
                     items: ProjectStatus.values
                         .map(
-                          (s) =>
-                              DropdownMenuItem(value: s, child: Text(s.label)),
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text(
+                              s.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {

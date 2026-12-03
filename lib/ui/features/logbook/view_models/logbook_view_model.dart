@@ -6,6 +6,7 @@ import '../../../../data/services/github_api_service.dart';
 import '../../../../data/services/maganghub_formatter.dart';
 import '../../../../domain/models/daily_logbook_entry.dart';
 import '../../../../domain/models/github_settings.dart';
+import '../../../../domain/models/logbook_bundle.dart';
 import '../../../../domain/models/maintenance_log.dart';
 import '../../../../domain/models/network_entry.dart';
 import '../../../../domain/models/project_entry.dart';
@@ -35,10 +36,31 @@ class LogbookViewModel extends ChangeNotifier {
   String? _statusMessage;
   String? get statusMessage => _statusMessage;
 
-  List<DailyLogbookEntry> get dailyLogs {
-    final sorted = [..._repository.bundle.dailyLogs]
+  List<DailyLogbookEntry>? _cachedDailyLogs;
+  List<MaintenanceLog>? _cachedMaintenanceLogs;
+  int? _cachedPendingCount;
+  LogbookBundle? _lastCachedBundle;
+
+  void _ensureCacheFresh() {
+    final current = _repository.bundle;
+    if (identical(current, _lastCachedBundle)) return;
+    _lastCachedBundle = current;
+
+    final sortedDaily = [...current.dailyLogs]
       ..sort((a, b) => b.date.compareTo(a.date));
-    return List.unmodifiable(sorted);
+    _cachedDailyLogs = List.unmodifiable(sortedDaily);
+    _cachedPendingCount = sortedDaily
+        .where((e) => e.syncStatus != SyncStatus.synced)
+        .length;
+
+    final sortedMaint = [...current.maintenanceLogs]
+      ..sort((a, b) => b.performedAt.compareTo(a.performedAt));
+    _cachedMaintenanceLogs = List.unmodifiable(sortedMaint);
+  }
+
+  List<DailyLogbookEntry> get dailyLogs {
+    _ensureCacheFresh();
+    return _cachedDailyLogs!;
   }
 
   List<NetworkEntry> get networks =>
@@ -48,15 +70,16 @@ class LogbookViewModel extends ChangeNotifier {
       List.unmodifiable(_repository.bundle.projects);
 
   List<MaintenanceLog> get maintenanceLogs {
-    final sorted = [..._repository.bundle.maintenanceLogs]
-      ..sort((a, b) => b.performedAt.compareTo(a.performedAt));
-    return List.unmodifiable(sorted);
+    _ensureCacheFresh();
+    return _cachedMaintenanceLogs!;
   }
 
   GithubSettings get githubSettings => _repository.bundle.githubSettings;
 
-  int get pendingSyncCount =>
-      dailyLogs.where((e) => e.syncStatus != SyncStatus.synced).length;
+  int get pendingSyncCount {
+    _ensureCacheFresh();
+    return _cachedPendingCount!;
+  }
 
   List<DailyLogbookEntry> get pendingDailyLogs =>
       dailyLogs.where((e) => e.syncStatus != SyncStatus.synced).toList();

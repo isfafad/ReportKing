@@ -160,13 +160,21 @@ class _HomeShellViewState extends State<HomeShellView> {
           body: IndexedStack(
             index: _currentIndex,
             children: [
-              DashboardTab(
-                viewModel: widget.viewModel,
-                onNavigateTab: (idx) => setState(() => _currentIndex = idx),
+              RepaintBoundary(
+                child: DashboardTab(
+                  viewModel: widget.viewModel,
+                  onNavigateTab: (idx) => setState(() => _currentIndex = idx),
+                ),
               ),
-              LogbookSectionTab(viewModel: widget.viewModel),
-              NetworksTab(viewModel: widget.viewModel),
-              ProjectsTab(viewModel: widget.viewModel),
+              RepaintBoundary(
+                child: LogbookSectionTab(viewModel: widget.viewModel),
+              ),
+              RepaintBoundary(
+                child: NetworksTab(viewModel: widget.viewModel),
+              ),
+              RepaintBoundary(
+                child: ProjectsTab(viewModel: widget.viewModel),
+              ),
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
