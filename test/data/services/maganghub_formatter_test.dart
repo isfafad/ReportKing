@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:report_king/data/services/maganghub_formatter.dart';
-import 'package:report_king/domain/models/daily_logbook_entry.dart';
+import 'package:maint_deck/data/services/maganghub_formatter.dart';
+import 'package:maint_deck/domain/models/daily_logbook_entry.dart';
 
 void main() {
   group('MaganghubLogbookFormatter', () {

@@ -12,7 +12,7 @@ import '../../../../domain/models/network_entry.dart';
 import '../../../../domain/models/project_entry.dart';
 import '../../../../domain/models/sync_status.dart';
 
-/// ViewModel coordinating ReportKing logbook state, Wi-Fi AP vault, and GitHub push.
+/// ViewModel coordinating MaintDeck logbook state, Wi-Fi AP vault, and GitHub push.
 class LogbookViewModel extends ChangeNotifier {
   LogbookViewModel({
     required LogbookRepository repository,

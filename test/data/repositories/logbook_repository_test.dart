@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:report_king/data/repositories/logbook_repository.dart';
-import 'package:report_king/data/services/github_api_service.dart';
-import 'package:report_king/data/services/local_storage_service.dart';
-import 'package:report_king/data/services/secure_storage_service.dart';
-import 'package:report_king/domain/models/daily_logbook_entry.dart';
-import 'package:report_king/domain/models/github_settings.dart';
-import 'package:report_king/domain/models/network_entry.dart';
-import 'package:report_king/domain/models/sync_status.dart';
+import 'package:maint_deck/data/repositories/logbook_repository.dart';
+import 'package:maint_deck/data/services/github_api_service.dart';
+import 'package:maint_deck/data/services/local_storage_service.dart';
+import 'package:maint_deck/data/services/secure_storage_service.dart';
+import 'package:maint_deck/domain/models/daily_logbook_entry.dart';
+import 'package:maint_deck/domain/models/github_settings.dart';
+import 'package:maint_deck/domain/models/network_entry.dart';
+import 'package:maint_deck/domain/models/sync_status.dart';
 
 void main() {
   group('LogbookRepository Maganghub GitHub Append-Push', () {

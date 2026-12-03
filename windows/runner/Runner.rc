@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.reportking" "\0"
-            VALUE "FileDescription", "report_king" "\0"
+            VALUE "CompanyName", "com.maintdeck" "\0"
+            VALUE "FileDescription", "MaintDeck" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "report_king" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.reportking. All rights reserved." "\0"
-            VALUE "OriginalFilename", "report_king.exe" "\0"
-            VALUE "ProductName", "report_king" "\0"
+            VALUE "InternalName", "maint_deck" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.maintdeck. All rights reserved." "\0"
+            VALUE "OriginalFilename", "maint_deck.exe" "\0"
+            VALUE "ProductName", "MaintDeck" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

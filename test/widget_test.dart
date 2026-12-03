@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:report_king/data/repositories/logbook_repository.dart';
-import 'package:report_king/data/services/github_api_service.dart';
-import 'package:report_king/data/services/local_storage_service.dart';
-import 'package:report_king/data/services/secure_storage_service.dart';
-import 'package:report_king/main.dart';
-import 'package:report_king/ui/features/logbook/view_models/logbook_view_model.dart';
+import 'package:maint_deck/data/repositories/logbook_repository.dart';
+import 'package:maint_deck/data/services/github_api_service.dart';
+import 'package:maint_deck/data/services/local_storage_service.dart';
+import 'package:maint_deck/data/services/secure_storage_service.dart';
+import 'package:maint_deck/main.dart';
+import 'package:maint_deck/ui/features/logbook/view_models/logbook_view_model.dart';
 
 void main() {
-  testWidgets('ReportKing loads sample data and navigates across all 4 tabs', (
+  testWidgets('MaintDeck loads sample data and navigates across all 4 tabs', (
     WidgetTester tester,
   ) async {
     final repository = LogbookRepository(
@@ -23,10 +23,10 @@ void main() {
     final viewModel = LogbookViewModel(repository: repository);
     await viewModel.initialize();
 
-    await tester.pumpWidget(ReportKingApp(viewModel: viewModel));
+    await tester.pumpWidget(MaintDeckApp(viewModel: viewModel));
     await tester.pumpAndSettle();
 
-    expect(find.text('ReportKing'), findsOneWidget);
+    expect(find.text('MaintDeck'), findsOneWidget);
     final sampleBtn = find.text('Muat Data Contoh');
     await tester.scrollUntilVisible(
       sampleBtn,

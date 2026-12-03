@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens and Material 3 Light/Dark themes for ReportKing.
+/// Design tokens and Material 3 Light/Dark themes for MaintDeck.
 class AppTheme {
   static const Color primaryIndigo = Color(0xFF1D4ED8);
   static const Color deepNavy = Color(0xFF0F172A);

@@ -16,20 +16,20 @@ void main() {
     githubApiService: GithubApiService(),
   );
   final viewModel = LogbookViewModel(repository: repository)..initialize();
-  runApp(ReportKingApp(viewModel: viewModel));
+  runApp(MaintDeckApp(viewModel: viewModel));
 }
 
-/// Root Flutter application widget for ReportKing with Light/Dark mode support.
-class ReportKingApp extends StatefulWidget {
-  const ReportKingApp({super.key, required this.viewModel});
+/// Root Flutter application widget for MaintDeck with Light/Dark mode support.
+class MaintDeckApp extends StatefulWidget {
+  const MaintDeckApp({super.key, required this.viewModel});
 
   final LogbookViewModel viewModel;
 
   @override
-  State<ReportKingApp> createState() => _ReportKingAppState();
+  State<MaintDeckApp> createState() => _MaintDeckAppState();
 }
 
-class _ReportKingAppState extends State<ReportKingApp> {
+class _MaintDeckAppState extends State<MaintDeckApp> {
   ThemeMode _themeMode = ThemeMode.light;
 
   void _toggleTheme() {
@@ -43,7 +43,7 @@ class _ReportKingAppState extends State<ReportKingApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ReportKing',
+      title: 'MaintDeck',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

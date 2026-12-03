@@ -1,15 +1,15 @@
-# Product Requirements Document (PRD) — ReportKing (v1.1)
+# Product Requirements Document (PRD) — MaintDeck (v1.1)
 
 **Versi:** 1.1 (Revisi Scope)  
 **Tanggal:** 30 November 2026  
 **Platform:** Flutter (Android, iOS, & Web Preview)  
-**Target Repository:** `ReportKing`
+**Target Repository:** `MaintDeck`
 
 ---
 
 ## 1. Ringkasan Produk
 
-**ReportKing** adalah aplikasi logbook pribadi berbasis Flutter untuk:
+**MaintDeck** adalah aplikasi logbook pribadi berbasis Flutter untuk:
 1. **Menyimpan Daftar Wi-Fi / Access Point** secara lokal (fokus pada **SSID**, **Password**, keterangan AP/lokasi, copy cepat, dan QR Wi-Fi). Data Wi-Fi bersifat **lokal saja** dan tidak di-push ke logbook GitHub.
 2. **Mencatat Logbook Harian (Maganghub Format)** yang langsung di-push ke repository GitHub (`Maganghub-logbook.txt` dan opsional `Maganghub-logbook.md`) dengan cara **menambahkan (append) entri tanggal baru** di bawah riwayat yang sudah ada di GitHub.
 3. **Mencatat Project & Riwayat Perawatan**: mendokumentasikan project yang dikerjakan/diselesaikan (bagaimana berjalan & apa yang dituntaskan) serta riwayat perawatan perangkat/jaringan.

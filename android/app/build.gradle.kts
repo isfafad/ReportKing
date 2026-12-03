@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.reportking.report_king"
+    namespace = "com.maintdeck.maint_deck"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

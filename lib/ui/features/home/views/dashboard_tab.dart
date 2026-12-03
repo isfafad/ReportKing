@@ -10,7 +10,7 @@ import '../../maintenance/views/maintenance_form_sheet.dart';
 import '../../networks/views/network_form_sheet.dart';
 import '../../projects/views/project_form_sheet.dart';
 
-/// Rich Bento-style overview dashboard for ReportKing.
+/// Rich Bento-style overview dashboard for MaintDeck.
 class DashboardTab extends StatelessWidget {
   const DashboardTab({
     super.key,

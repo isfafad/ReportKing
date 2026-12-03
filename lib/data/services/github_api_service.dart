@@ -51,7 +51,7 @@ class GithubApiService {
     'Accept': 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
     'Content-Type': 'application/json',
-    'User-Agent': 'ReportKing-Flutter/1.0',
+    'User-Agent': 'MaintDeck-Flutter/1.0',
   };
 
   /// Verifies token access and retrieves repository visibility and default branch.
@@ -112,7 +112,7 @@ class GithubApiService {
     required String name,
     required String token,
     bool isPrivate = true,
-    String description = 'ReportKing IT & Network Engineering Logbook',
+    String description = 'MaintDeck IT & Network Engineering Logbook',
   }) async {
     final uri = Uri.parse('$_baseUrl/user/repos');
     final response = await _client.post(
@@ -261,13 +261,13 @@ class GithubApiService {
     required Map<String, String> headers,
   }) async {
     final initContent = base64Encode(
-      utf8.encode('# ReportKing Logbook\n\nInisialisasi repository logbook.\n'),
+      utf8.encode('# MaintDeck Logbook\n\nInisialisasi repository logbook.\n'),
     );
     final resp = await _client.put(
       Uri.parse('$_baseUrl/repos/$owner/$repo/contents/README.md'),
       headers: headers,
       body: jsonEncode({
-        'message': 'chore: initialize ReportKing logbook repository',
+        'message': 'chore: initialize MaintDeck logbook repository',
         'content': initContent,
         'branch': branch,
       }),

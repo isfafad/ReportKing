@@ -1,4 +1,4 @@
-package com.reportking.report_king
+package com.maintdeck.maint_deck
 
 import io.flutter.embedding.android.FlutterActivity
 

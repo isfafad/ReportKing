@@ -33,7 +33,7 @@ class _HomeShellViewState extends State<HomeShellView> {
   int _currentIndex = 0;
 
   static const _titles = [
-    'ReportKing',
+    'MaintDeck',
     'Logbook & Perawatan',
     'Wi-Fi / Access Point',
     'Project & Capaian',
@@ -70,11 +70,6 @@ class _HomeShellViewState extends State<HomeShellView> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppTheme.primaryIndigo, AppTheme.accentCyan],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: [
                       BoxShadow(
@@ -84,10 +79,31 @@ class _HomeShellViewState extends State<HomeShellView> {
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.bolt_rounded,
-                    color: Colors.white,
-                    size: 22,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/icon/maintdeck_logo.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              AppTheme.primaryIndigo,
+                              AppTheme.accentCyan,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.bolt_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
